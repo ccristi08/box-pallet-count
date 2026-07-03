@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Box Pallet Count</title>
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <main class="app-shell">
+      <section class="summary-panel" aria-labelledby="app-title">
+        <div class="brand-row">
+          <div class="truck-mark" aria-hidden="true">
+            <span class="truck-box"></span>
+            <span class="truck-cab"></span>
+            <span class="truck-wheel wheel-left"></span>
+            <span class="truck-wheel wheel-right"></span>
+          </div>
+          <div>
+            <p class="eyebrow">Truck Load</p>
+            <h1 id="app-title">Box Pallet Count</h1>
+          </div>
+        </div>
+
+        <div class="summary-grid" aria-label="Current load summary">
+          <div class="total-block">
+            <span>Total boxes</span>
+            <strong id="totalBoxes">0</strong>
+          </div>
+          <div class="pallet-count-block">
+            <span>Loaded pallets</span>
+            <strong id="loadedPallets">0</strong>
+          </div>
+        </div>
+
+        <p class="status-line" id="statusLine" role="status" aria-live="polite">Ready</p>
+
+        <div class="actions">
+          <button class="primary-button" type="button" id="submitBtn">Submit load</button>
+          <button class="danger-button" type="button" id="clearBtn">Clear truck</button>
+        </div>
+      </section>
+
+      <section class="entry-panel" aria-label="Pallet box entries">
+        <div class="entry-header">
+          <div>
+            <p class="eyebrow">Pallets</p>
+            <h2>Boxes loaded</h2>
+          </div>
+          <span id="savedState">Saved</span>
+        </div>
+
+        <div class="pallet-list" id="palletList"></div>
+      </section>
+    </main>
+
+    <script src="app.js"></script>
+  </body>
+</html>

@@ -1,0 +1,380 @@
+:root {
+  color-scheme: light;
+  --bg: #eef2f6;
+  --panel: #ffffff;
+  --ink: #16212f;
+  --muted: #5f6f84;
+  --line: #d7e0ea;
+  --accent: #0f766e;
+  --accent-dark: #115e59;
+  --accent-soft: #d9f3ef;
+  --success: #15803d;
+  --success-soft: #dcfce7;
+  --warn: #b42318;
+  --warn-soft: #fde8e5;
+  --shadow: 0 16px 36px rgba(31, 42, 55, 0.13);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  min-height: 100vh;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: Arial, Helvetica, sans-serif;
+}
+
+button,
+input {
+  font: inherit;
+}
+
+.app-shell {
+  display: grid;
+  grid-template-columns: minmax(300px, 390px) minmax(0, 1fr);
+  gap: 18px;
+  width: min(1040px, calc(100% - 28px));
+  margin: 0 auto;
+  padding: 18px 0;
+}
+
+.summary-panel,
+.entry-panel {
+  background: var(--panel);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+}
+
+.summary-panel {
+  position: sticky;
+  top: 18px;
+  align-self: start;
+  padding: 18px;
+  z-index: 2;
+}
+
+.entry-panel {
+  min-height: calc(100vh - 36px);
+  padding: 18px;
+}
+
+.brand-row,
+.entry-header,
+.actions,
+.pallet-row {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.brand-row,
+.entry-header {
+  justify-content: space-between;
+}
+
+.brand-row {
+  justify-content: flex-start;
+}
+
+.truck-mark {
+  position: relative;
+  flex: 0 0 66px;
+  width: 66px;
+  height: 44px;
+}
+
+.truck-box,
+.truck-cab,
+.truck-wheel {
+  position: absolute;
+  display: block;
+}
+
+.truck-box {
+  left: 0;
+  top: 8px;
+  width: 44px;
+  height: 24px;
+  border: 3px solid var(--accent-dark);
+  border-radius: 4px;
+  background: repeating-linear-gradient(
+    90deg,
+    #f8fafc 0,
+    #f8fafc 11px,
+    #dbe7ef 11px,
+    #dbe7ef 14px
+  );
+}
+
+.truck-cab {
+  right: 2px;
+  top: 14px;
+  width: 24px;
+  height: 18px;
+  border-radius: 4px 7px 4px 2px;
+  background: var(--accent);
+}
+
+.truck-cab::before {
+  content: "";
+  position: absolute;
+  right: 4px;
+  top: 3px;
+  width: 8px;
+  height: 7px;
+  border-radius: 2px;
+  background: #d9f3ef;
+}
+
+.truck-wheel {
+  bottom: 2px;
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: #1f2937;
+  box-shadow: inset 0 0 0 3px #94a3b8;
+}
+
+.wheel-left {
+  left: 10px;
+}
+
+.wheel-right {
+  right: 9px;
+}
+
+.eyebrow {
+  margin: 0 0 4px;
+  color: var(--accent-dark);
+  font-size: 0.74rem;
+  font-weight: 700;
+  letter-spacing: 0;
+  text-transform: uppercase;
+}
+
+h1,
+h2 {
+  margin: 0;
+  letter-spacing: 0;
+}
+
+h1 {
+  font-size: clamp(1.65rem, 6vw, 2.35rem);
+  line-height: 1.05;
+}
+
+h2 {
+  font-size: 1.25rem;
+}
+
+.summary-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 0.75fr;
+  gap: 10px;
+  margin-top: 20px;
+}
+
+.total-block,
+.pallet-count-block {
+  min-width: 0;
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #f8fafc;
+}
+
+.total-block span,
+.pallet-count-block span,
+.pallet-row label,
+#savedState,
+.status-line {
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.total-block strong,
+.pallet-count-block strong {
+  display: block;
+  margin-top: 5px;
+  line-height: 1;
+  letter-spacing: 0;
+}
+
+.total-block strong {
+  font-size: clamp(3.6rem, 17vw, 5.7rem);
+}
+
+.pallet-count-block strong {
+  font-size: clamp(2.5rem, 12vw, 4rem);
+}
+
+.status-line {
+  min-height: 22px;
+  margin: 14px 0 0;
+  font-weight: 700;
+}
+
+.status-line[data-tone="success"] {
+  color: var(--success);
+}
+
+.status-line[data-tone="error"] {
+  color: var(--warn);
+}
+
+.actions {
+  margin-top: 16px;
+}
+
+button {
+  min-height: 48px;
+  border: 0;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 800;
+}
+
+button:disabled {
+  cursor: not-allowed;
+  opacity: 0.62;
+}
+
+.primary-button,
+.danger-button {
+  flex: 1;
+  padding: 0 14px;
+}
+
+.primary-button {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.danger-button {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+
+button:not(:disabled):hover {
+  filter: brightness(0.97);
+}
+
+button:focus-visible,
+input:focus-visible {
+  outline: 3px solid rgba(37, 99, 235, 0.28);
+  outline-offset: 2px;
+}
+
+#savedState {
+  min-width: 64px;
+  text-align: right;
+}
+
+.pallet-list {
+  display: grid;
+  gap: 10px;
+  margin-top: 16px;
+}
+
+.pallet-row {
+  min-height: 66px;
+  padding: 10px;
+  border: 1px solid var(--line);
+  border-radius: 8px;
+  background: #fbfdff;
+}
+
+.pallet-row.is-filled {
+  border-color: rgba(15, 118, 110, 0.52);
+  background: var(--accent-soft);
+}
+
+.pallet-row label {
+  flex: 1 1 auto;
+  min-width: 94px;
+  font-weight: 800;
+}
+
+.pallet-row input {
+  width: min(46vw, 180px);
+  min-height: 46px;
+  padding: 8px 10px;
+  border: 1px solid #b8c4d2;
+  border-radius: 8px;
+  background: #ffffff;
+  color: var(--ink);
+  font-size: 1.35rem;
+  font-weight: 800;
+  text-align: right;
+}
+
+.pallet-row input::placeholder {
+  color: #96a4b5;
+  font-size: 1rem;
+  font-weight: 700;
+}
+
+@media (max-width: 760px) {
+  .app-shell {
+    display: block;
+    width: 100%;
+    padding: 0 0 14px;
+  }
+
+  .summary-panel,
+  .entry-panel {
+    border-left: 0;
+    border-right: 0;
+    border-radius: 0;
+    box-shadow: none;
+  }
+
+  .summary-panel {
+    top: 0;
+    padding: 14px;
+    border-top: 0;
+  }
+
+  .entry-panel {
+    min-height: 0;
+    margin-top: 10px;
+    padding: 14px;
+  }
+}
+
+@media (max-width: 430px) {
+  .truck-mark {
+    display: none;
+  }
+
+  .summary-grid {
+    grid-template-columns: 1fr 0.72fr;
+  }
+
+  .total-block,
+  .pallet-count-block {
+    padding: 12px;
+  }
+
+  .actions {
+    display: grid;
+    grid-template-columns: 1fr;
+  }
+
+  .primary-button,
+  .danger-button {
+    width: 100%;
+  }
+
+  .pallet-row {
+    padding: 9px;
+  }
+
+  .pallet-row input {
+    width: 42vw;
+  }
+}
