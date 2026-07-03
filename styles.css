@@ -80,71 +80,11 @@ input {
   justify-content: flex-start;
 }
 
-.truck-mark {
-  position: relative;
-  flex: 0 0 66px;
-  width: 66px;
-  height: 44px;
-}
-
-.truck-box,
-.truck-cab,
-.truck-wheel {
-  position: absolute;
+.brand-logo {
   display: block;
-}
-
-.truck-box {
-  left: 0;
-  top: 8px;
-  width: 44px;
-  height: 24px;
-  border: 3px solid var(--accent-dark);
-  border-radius: 4px;
-  background: repeating-linear-gradient(
-    90deg,
-    #f8fafc 0,
-    #f8fafc 11px,
-    #dbe7ef 11px,
-    #dbe7ef 14px
-  );
-}
-
-.truck-cab {
-  right: 2px;
-  top: 14px;
-  width: 24px;
-  height: 18px;
-  border-radius: 4px 7px 4px 2px;
-  background: var(--accent);
-}
-
-.truck-cab::before {
-  content: "";
-  position: absolute;
-  right: 4px;
-  top: 3px;
-  width: 8px;
-  height: 7px;
-  border-radius: 2px;
-  background: #d9f3ef;
-}
-
-.truck-wheel {
-  bottom: 2px;
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  background: #1f2937;
-  box-shadow: inset 0 0 0 3px #94a3b8;
-}
-
-.wheel-left {
-  left: 10px;
-}
-
-.wheel-right {
-  right: 9px;
+  flex: 0 1 180px;
+  width: min(44vw, 180px);
+  height: auto;
 }
 
 .eyebrow {
@@ -347,8 +287,14 @@ input:focus-visible {
 }
 
 @media (max-width: 430px) {
-  .truck-mark {
-    display: none;
+  .brand-row {
+    align-items: flex-start;
+    gap: 10px;
+  }
+
+  .brand-logo {
+    flex-basis: 128px;
+    width: min(38vw, 128px);
   }
 
   .summary-grid {
