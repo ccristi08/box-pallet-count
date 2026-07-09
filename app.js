@@ -80,6 +80,15 @@ function renderPallets(focusIndex) {
       saveValues();
     });
 
+    input.addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+
+      event.preventDefault();
+      const direction = event.shiftKey ? -1 : 1;
+      const inputs = palletList.querySelectorAll("input");
+      inputs[index + direction]?.focus();
+    });
+
     row.append(label, input);
     palletList.append(row);
   });
