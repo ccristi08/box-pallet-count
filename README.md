@@ -1,6 +1,8 @@
 # Box Pallet Count
 
-Mobile-friendly truck loading counter that submits one finished truck record to Airtable.
+Mobile-friendly truck loading counter with session-only Manual product helpers. It
+submits one finished truck record to Airtable without adding Manual metadata to the
+record.
 
 ## Local Setup
 

@@ -2,53 +2,105 @@
 <html lang="en">
   <head>
     <meta charset="utf-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#0f766e">
     <title>Box Pallet Count</title>
     <link rel="stylesheet" href="styles.css">
   </head>
   <body>
     <main class="app-shell">
-      <section class="summary-panel" aria-labelledby="app-title">
+      <section class="workspace-panel" aria-labelledby="app-title">
         <div class="brand-row">
           <img class="brand-logo" src="assets/amigos-meat-logo.png" alt="Amigos Meat">
           <div>
-            <p class="eyebrow">Truck Load</p>
+            <p class="eyebrow">Truck load</p>
             <h1 id="app-title">Box Pallet Count</h1>
           </div>
         </div>
 
-        <div class="summary-grid" aria-label="Current load summary">
+        <div class="summary-grid" aria-label="Live truck totals">
           <div class="total-block">
             <span>Total boxes</span>
             <strong id="totalBoxes">0</strong>
           </div>
           <div class="pallet-count-block">
-            <span>Loaded pallets</span>
-            <strong id="loadedPallets">0</strong>
+            <span>Total pallets</span>
+            <strong id="totalPallets">0</strong>
           </div>
         </div>
+
+        <section class="active-entry" id="activeEntry" aria-labelledby="active-entry-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Now loading</p>
+              <h2 id="active-entry-title">Add pallets</h2>
+            </div>
+            <span id="savedState" aria-live="polite">Saved</span>
+          </div>
+
+          <div class="active-fields" id="activeFields"></div>
+          <p class="limit-message" id="limitMessage" hidden>
+            Truck has reached the 30-pallet limit.
+          </p>
+          <button class="primary-button save-pallets-button" type="button" id="savePalletsBtn">
+            Save pallets
+          </button>
+        </section>
 
         <p class="status-line" id="statusLine" role="status" aria-live="polite">Ready</p>
-
-        <div class="actions">
-          <button class="primary-button" type="button" id="submitBtn">Submit load</button>
-          <button class="danger-button" type="button" id="clearBtn">Clear truck</button>
-        </div>
       </section>
 
-      <section class="entry-panel" aria-label="Pallet box entries">
-        <div class="entry-header">
-          <div>
-            <p class="eyebrow">Pallets</p>
-            <h2>Boxes loaded</h2>
+      <section class="records-panel">
+        <section class="history-section" aria-labelledby="history-title">
+          <div class="section-heading history-heading">
+            <div>
+              <p class="eyebrow">Review</p>
+              <h2 id="history-title">Previous pallets</h2>
+            </div>
+            <span id="savedCount">0 saved</span>
           </div>
-          <span id="savedState">Saved</span>
-        </div>
+          <div class="history-list" id="historyList"></div>
+        </section>
 
-        <div class="pallet-list" id="palletList"></div>
+        <section class="manual-section" aria-labelledby="manual-title">
+          <div class="section-heading">
+            <div>
+              <p class="eyebrow">Telnet helper</p>
+              <h2 id="manual-title">Manual breakdown</h2>
+            </div>
+            <button class="secondary-button compact-button" type="button" id="addManualBtn">
+              Add new manual
+            </button>
+          </div>
+          <p class="helper-text">
+            Manual product details stay on this device for the current truck and are not sent to Airtable.
+          </p>
+          <div class="manual-list" id="manualBreakdownList"></div>
+        </section>
+
+        <section class="finish-section" aria-labelledby="finish-title">
+          <p class="eyebrow">Finish</p>
+          <h2 id="finish-title">Complete this truck</h2>
+          <p class="helper-text">Review the pallet history before submitting the final load.</p>
+          <div class="finish-actions">
+            <button class="primary-button" type="button" id="submitBtn">Submit load</button>
+            <button class="danger-button" type="button" id="clearBtn">Clear truck</button>
+          </div>
+        </section>
       </section>
     </main>
 
+    <dialog class="app-dialog" id="appDialog" aria-labelledby="dialogTitle">
+      <form method="dialog" id="dialogForm">
+        <h2 id="dialogTitle"></h2>
+        <div id="dialogBody"></div>
+        <p class="dialog-error" id="dialogError" role="alert"></p>
+        <div class="dialog-actions" id="dialogActions"></div>
+      </form>
+    </dialog>
+
+    <script src="manual-state.js"></script>
+    <script src="pallet-state.js"></script>
     <script src="app.js"></script>
   </body>
 </html>

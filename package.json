@@ -4,6 +4,7 @@
   "private": true,
   "scripts": {
     "start": "node server.js",
-    "check": "node --check app.js && node --check server.js && node --check api/submit.js"
+    "test": "node tests/manual-state.test.js && node tests/pallet-state.test.js && node tests/submit.test.js",
+    "check": "node --check manual-state.js && node --check pallet-state.js && node --check app.js && node --check api/submit.js && node tests/manual-state.test.js && node tests/pallet-state.test.js && node tests/submit.test.js"
   }
 }
