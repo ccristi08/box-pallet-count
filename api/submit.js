@@ -1,15 +1,29 @@
 const TIME_ZONE = "America/Chicago";
+const MIN_BOXES = 1;
+const MAX_BOXES = 300;
+const MAX_PALLETS = 30;
 
 function sendJson(response, statusCode, payload) {
   response.status(statusCode).json(payload);
 }
 
-function toPositiveIntegers(values) {
-  if (!Array.isArray(values)) return [];
+function validatePallets(values) {
+  if (!Array.isArray(values) || values.length === 0) {
+    return { error: "Enter at least one pallet before submitting." };
+  }
+  if (values.length > MAX_PALLETS) {
+    return { error: `A truck cannot contain more than ${MAX_PALLETS} pallets.` };
+  }
 
-  return values
-    .map((value) => Number(value))
-    .filter((value) => Number.isInteger(value) && value > 0);
+  const pallets = values.map((value) => Number(value));
+  if (
+    pallets.some(
+      (value) => !Number.isInteger(value) || value < MIN_BOXES || value > MAX_BOXES,
+    )
+  ) {
+    return { error: `Each pallet must contain ${MIN_BOXES} to ${MAX_BOXES} boxes.` };
+  }
+  return { pallets };
 }
 
 function getCentralTimeParts(date = new Date()) {
@@ -102,13 +116,13 @@ module.exports = async function handler(request, response) {
   }
 
   try {
-    const pallets = toPositiveIntegers(request.body?.pallets);
-
-    if (pallets.length === 0) {
-      sendJson(response, 400, { ok: false, message: "Enter at least one pallet before submitting." });
+    const validation = validatePallets(request.body?.pallets);
+    if (validation.error) {
+      sendJson(response, 400, { ok: false, message: validation.error });
       return;
     }
 
+    const { pallets } = validation;
     const row = buildTruckRow(pallets);
     await submitToAirtable(row);
     sendJson(response, 200, { ok: true, row });
