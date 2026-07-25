@@ -195,10 +195,17 @@ This will update 3 manual pallet entries.
 ### Edit from the manual breakdown
 
 1. The loader opens a manual breakdown row.
-1. The app displays each contributing pallet in original pallet order with its current box quantity.
-1. The loader edits a quantity using the same numeric rules as the main entry control.
-1. Saving updates the pallet entry, total boxes, the category box subtotal, and the displayed Pallet Counts sequence.
-1. The expansion remains open after a successful edit so the loader can verify the recalculated subtotal.
+1. The app displays each contributing pallet in original pallet order as a reviewable
+   count.
+1. Tapping any count starts one edit draft for the category and exposes all contributing
+   quantities with the same numeric rules as the main entry control.
+1. Every valid draft quantity updates Total Boxes and the category box subtotal live;
+   pallet counts remain unchanged and saved pallet data is not mutated.
+1. **Save changes** validates and commits every changed quantity atomically.
+1. **Cancel** discards every category draft and restores the saved totals.
+1. The expansion remains open after Save or Cancel so the loader can verify the result.
+1. An unfinished Manual edit persists across refresh and must be saved or cancelled
+   before collapse, another edit, a new-pallet save, category mutation, or submission.
 
 ### Delete an unused manual category
 
@@ -261,9 +268,18 @@ Manual #2 is used by 3 pallets.
 
 **UI-12** Rows appear in category creation order and do not reorder after renaming.
 
-**UI-13** Each row is expandable or clickable. The expanded view lists contributing pallet quantities in pallet order and allows direct quantity editing.
+**UI-13** Each row is expandable. Expansion is review-only until a contributing count
+is tapped; that tap starts a grouped edit with shared **Save changes** and **Cancel**
+actions.
 
 **UI-14** A category with zero assigned pallets may remain visible so it can be selected, renamed, or deleted.
+
+**UI-15** During grouped editing, Total Boxes and the category box subtotal preview
+every valid draft replacement. Total Pallets and the category pallet count do not
+change.
+
+**UI-16** Keep the live totals, focused Manual quantity, **Save changes**, and
+**Cancel** visible and usable in the reduced mobile keyboard viewport.
 
 ```text
 Total pallets: 8
@@ -331,7 +347,20 @@ available number, selects the new category, and sets it as the manual fallback.
 
 ### Edit, reassign, and delete behavior
 
-**FR-018** Expanded breakdown rows expose individual pallet quantities for editing.
+**FR-018** Expanded breakdown rows expose individual pallet quantities in review mode;
+tapping one starts a single persisted edit draft containing all pallets in that
+category.
+
+**FR-018A** Valid Manual drafts replace their saved values in the live overall and
+category box totals. Invalid drafts retain the corresponding saved value in both
+previews and block grouped saving.
+
+**FR-018B** Save commits all grouped quantity changes atomically. Cancel discards all
+draft values. Both actions leave the category expanded.
+
+**FR-018C** Only one Manual category edit may exist. Collapse, competing edits,
+new-pallet saves, category mutations, and Submit are blocked until it is saved or
+cancelled. Clear truck remains available through its existing confirmation.
 
 **FR-019** Reassign all moves every source pallet to one different target category in one atomic state update.
 
@@ -493,8 +522,16 @@ added.
 - AC-06: Given Merge is chosen, then all source pallets point to the target, the source category is removed, the target stays in its original creation position, and totals reconcile.
 - AC-07: Given a manual pallet quantity is present, when Manual is unchecked, then the pallet becomes normal and its quantity is preserved.
 - AC-08: Given a normal pallet quantity is present, when Manual is checked, then the quantity is preserved and the last valid manual is assigned.
-- AC-09: Given a manual breakdown row is opened, then its contributing pallet quantities are visible in pallet order and can be edited.
-- AC-10: Given an individual manual quantity is edited, then Total Boxes, Pallet Counts, and the category subtotal update immediately and correctly.
+- AC-09: Given a Manual breakdown row is opened, then its contributing quantities are
+  visible in pallet order without starting an edit.
+- AC-10: Given a contributing quantity is tapped, then all category quantities enter
+  one grouped edit with shared Save changes and Cancel actions.
+- AC-10A: Given one or more valid Manual drafts, then Total Boxes and the category box
+  subtotal update immediately while saved data and pallet counts remain unchanged.
+- AC-10B: Given Save changes, all grouped changes commit atomically; given Cancel, all
+  saved values and totals are restored.
+- AC-10C: Given refresh during a Manual edit, the draft and expanded category restore;
+  competing actions remain blocked until Save or Cancel.
 - AC-11: Given an unused category, when Delete is chosen, then only the category is removed.
 - AC-12: Given a category with pallets, when Delete is chosen, then the app requires Reassign all pallets, Delete all pallet entries, or Cancel.
 - AC-13: Given Reassign all is confirmed, then all affected pallets move atomically to the selected category and the source category is removed.

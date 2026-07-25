@@ -13,6 +13,7 @@
     createFreshSession,
     deletePallet: deleteSessionPallet,
     ensureManualSelection,
+    getManualBreakdown,
     getTotals,
     hydrateSession,
     setPalletMode,
@@ -22,7 +23,7 @@
   const MIN_BOXES = 1;
   const MAX_BOXES = 300;
   const MAX_PALLETS = 30;
-  const STATE_VERSION = 3;
+  const STATE_VERSION = 4;
 
   function createDraft() {
     return { value: "", mode: "normal", manualCategoryId: null };
@@ -34,6 +35,7 @@
       session: createFreshSession(),
       drafts: [createDraft(), createDraft()],
       edit: null,
+      manualEdit: null,
     };
   }
 
@@ -82,6 +84,27 @@
         .filter((pallet) => pallet.boxes <= MAX_BOXES)
         .slice(0, MAX_PALLETS),
     };
+  }
+
+  function buildManualEdit(session, manualCategoryId, rawValues = []) {
+    if (!manualExists(session, manualCategoryId)) return null;
+    const rawByPalletId = new Map(
+      Array.isArray(rawValues)
+        ? rawValues
+          .filter((entry) => typeof entry?.palletId === "string")
+          .map((entry) => [entry.palletId, entry])
+        : [],
+    );
+    const values = session.pallets
+      .filter(
+        (pallet) => pallet.mode === "manual"
+          && pallet.manualCategoryId === manualCategoryId,
+      )
+      .map((pallet) => ({
+        palletId: pallet.id,
+        value: cleanInput(rawByPalletId.get(pallet.id)?.value ?? pallet.boxes),
+      }));
+    return values.length > 0 ? { manualCategoryId, values } : null;
   }
 
   function hydrateState(value) {
@@ -139,6 +162,14 @@
       };
     }
 
+    if (!fresh.edit && typeof value.manualEdit?.manualCategoryId === "string") {
+      fresh.manualEdit = buildManualEdit(
+        fresh.session,
+        value.manualEdit.manualCategoryId,
+        value.manualEdit.values,
+      );
+    }
+
     return fresh;
   }
 
@@ -148,6 +179,12 @@
       session: state.session,
       drafts: state.drafts.map((draft) => ({ ...draft })),
       edit: state.edit ? { ...state.edit } : null,
+      manualEdit: state.manualEdit
+        ? {
+          manualCategoryId: state.manualEdit.manualCategoryId,
+          values: state.manualEdit.values.map((entry) => ({ ...entry })),
+        }
+        : null,
     };
   }
 
@@ -173,6 +210,13 @@
     ) {
       next.edit = null;
     }
+    if (next.manualEdit) {
+      next.manualEdit = buildManualEdit(
+        session,
+        next.manualEdit.manualCategoryId,
+        next.manualEdit.values,
+      );
+    }
     return next;
   }
 
@@ -186,6 +230,9 @@
     ));
     if (next.edit?.mode === "manual" && next.edit.manualCategoryId === sourceId) {
       next.edit.manualCategoryId = fallbackId;
+    }
+    if (next.manualEdit?.manualCategoryId === sourceId) {
+      next.manualEdit = null;
     }
     return next;
   }
@@ -269,6 +316,21 @@
       }
     }
 
+    if (state.manualEdit) {
+      state.manualEdit.values.forEach((entry) => {
+        const pallet = state.session.pallets.find(
+          (candidate) => candidate.id === entry.palletId
+            && candidate.mode === "manual"
+            && candidate.manualCategoryId === state.manualEdit.manualCategoryId,
+        );
+        const editedCount = toCount(entry.value);
+        if (pallet && editedCount !== null) {
+          totalBoxes -= pallet.boxes;
+          totalBoxes += editedCount;
+        }
+      });
+    }
+
     getDraftCounts(state).forEach((count) => {
       if (count !== null) {
         totalBoxes += count;
@@ -277,6 +339,44 @@
     });
 
     return { totalBoxes, totalPallets };
+  }
+
+  function getLiveManualBreakdown(state) {
+    const breakdown = getManualBreakdown(state.session);
+    if (!state.manualEdit) return breakdown;
+    const draftByPalletId = new Map(
+      state.manualEdit.values.map((entry) => [entry.palletId, entry.value]),
+    );
+    return breakdown.map((category) => {
+      if (category.id !== state.manualEdit.manualCategoryId) return category;
+      const pallets = category.pallets.map((pallet) => ({
+        ...pallet,
+        boxes: toCount(draftByPalletId.get(pallet.id)) ?? pallet.boxes,
+      }));
+      return {
+        ...category,
+        pallets,
+        boxSubtotal: pallets.reduce((sum, pallet) => sum + pallet.boxes, 0),
+      };
+    });
+  }
+
+  function manualEditHasChanges(state) {
+    if (!state.manualEdit) return false;
+    return state.manualEdit.values.some((entry) => {
+      const pallet = state.session.pallets.find(
+        (candidate) => candidate.id === entry.palletId,
+      );
+      return pallet && String(pallet.boxes) !== entry.value;
+    });
+  }
+
+  function manualEditIsValid(state) {
+    return Boolean(
+      state.manualEdit
+      && state.manualEdit.values.length > 0
+      && state.manualEdit.values.every((entry) => toCount(entry.value) !== null),
+    );
   }
 
   function getSavedTotals(state) {
@@ -288,6 +388,9 @@
   }
 
   function saveDrafts(state) {
+    if (state.manualEdit) {
+      return { state, error: "Save or cancel the Manual changes first." };
+    }
     const slots = getAvailableDraftSlots(state);
     if (slots === 0) {
       return { state, error: "Truck has reached the 30-pallet limit." };
@@ -338,6 +441,7 @@
   }
 
   function startEdit(state, palletIdOrIndex) {
+    if (state.manualEdit) return state;
     const pallet = typeof palletIdOrIndex === "string"
       ? state.session.pallets.find((candidate) => candidate.id === palletIdOrIndex)
       : state.session.pallets[palletIdOrIndex];
@@ -427,6 +531,7 @@
   }
 
   function deletePallet(state, palletIdOrIndex) {
+    if (state.manualEdit) return state;
     const pallet = typeof palletIdOrIndex === "string"
       ? state.session.pallets.find((candidate) => candidate.id === palletIdOrIndex)
       : state.session.pallets[palletIdOrIndex];
@@ -434,6 +539,53 @@
     const next = withSession(state, deleteSessionPallet(state.session, pallet.id));
     next.edit = null;
     return next;
+  }
+
+  function startManualEdit(state, manualCategoryId) {
+    if (state.edit || state.manualEdit) return state;
+    const manualEdit = buildManualEdit(state.session, manualCategoryId);
+    if (!manualEdit) return state;
+    const next = cloneState(state);
+    next.manualEdit = manualEdit;
+    return next;
+  }
+
+  function updateManualEdit(state, palletId, rawValue) {
+    if (!state.manualEdit) return state;
+    const entryIndex = state.manualEdit.values.findIndex(
+      (entry) => entry.palletId === palletId,
+    );
+    if (entryIndex < 0) return state;
+    const next = cloneState(state);
+    next.manualEdit.values[entryIndex].value = cleanInput(rawValue);
+    return next;
+  }
+
+  function cancelManualEdit(state) {
+    if (!state.manualEdit) return state;
+    const next = cloneState(state);
+    next.manualEdit = null;
+    return next;
+  }
+
+  function saveManualEdit(state) {
+    if (!state.manualEdit) return { state, error: null };
+    if (!manualEditIsValid(state)) {
+      return {
+        state,
+        error: "Enter a whole number from 1 to 300 for every Manual pallet.",
+      };
+    }
+
+    let session = state.session;
+    for (const entry of state.manualEdit.values) {
+      const result = updatePalletBoxes(session, entry.palletId, entry.value);
+      if (result.error) return { state, error: result.error };
+      session = result.session;
+    }
+    const next = withSession(state, session);
+    next.manualEdit = null;
+    return { state: next, error: null };
   }
 
   function hasActiveDrafts(state) {
@@ -453,20 +605,27 @@
     deletePallet,
     getAvailableDraftSlots,
     getDraftCounts,
+    getLiveManualBreakdown,
     getLiveTotals,
     getSavedTotals,
     hasActiveDrafts,
     hydrateState,
     isValidCount,
+    manualEditHasChanges,
+    manualEditIsValid,
     replaceManualReference,
+    cancelManualEdit,
     saveDrafts,
     saveEdit,
+    saveManualEdit,
     setDraftMode,
     setEditMode,
     startEdit,
+    startManualEdit,
     toCount,
     updateDraft,
     updateEdit,
+    updateManualEdit,
     withSession,
   };
 }));

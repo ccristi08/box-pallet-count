@@ -6,19 +6,26 @@ const {
   MAX_PALLETS,
   assignDraftManual,
   cancelEdit,
+  cancelManualEdit,
   createFreshState,
   deletePallet,
   getAvailableDraftSlots,
+  getLiveManualBreakdown,
   getLiveTotals,
   hasActiveDrafts,
   hydrateState,
+  manualEditHasChanges,
+  manualEditIsValid,
   saveDrafts,
   saveEdit,
+  saveManualEdit,
   setDraftMode,
   setEditMode,
   startEdit,
+  startManualEdit,
   updateDraft,
   updateEdit,
+  updateManualEdit,
   withSession,
 } = require("../pallet-state");
 
@@ -28,6 +35,21 @@ function stateWithSaved(saved) {
 
 function savedCounts(state) {
   return state.session.pallets.map((pallet) => pallet.boxes);
+}
+
+function stateWithManualCounts(counts) {
+  let state = createFreshState();
+  const manualId = state.session.manuals[0].id;
+  counts.forEach((count) => {
+    const result = ManualState.addPallet(
+      state.session,
+      count,
+      "manual",
+      manualId,
+    );
+    state = withSession(state, result.session);
+  });
+  return state;
 }
 
 test("drafts do not save on individual digits and valid drafts preview live totals", () => {
@@ -168,6 +190,90 @@ test("cancelling an edit restores the saved state", () => {
   assert.deepEqual(savedCounts(state), [30, 40]);
   assert.equal(state.edit, null);
   assert.deepEqual(getLiveTotals(state), { totalBoxes: 70, totalPallets: 2 });
+});
+
+test("grouped Manual edits preview overall and category totals without saving", () => {
+  let state = stateWithManualCounts([84, 45, 17]);
+  const manualId = state.session.manuals[0].id;
+  const [first, second] = state.session.pallets;
+  state = startManualEdit(state, manualId);
+  state = updateManualEdit(state, first.id, "80");
+  state = updateManualEdit(state, second.id, "48");
+
+  assert.deepEqual(savedCounts(state), [84, 45, 17]);
+  assert.deepEqual(getLiveTotals(state), { totalBoxes: 145, totalPallets: 3 });
+  assert.equal(getLiveManualBreakdown(state)[0].boxSubtotal, 145);
+  assert.equal(getLiveManualBreakdown(state)[0].palletCount, 3);
+  assert.equal(manualEditHasChanges(state), true);
+  assert.equal(manualEditIsValid(state), true);
+});
+
+test("invalid Manual drafts retain saved preview values and block the group save", () => {
+  let state = stateWithManualCounts([84, 45]);
+  const manualId = state.session.manuals[0].id;
+  state = startManualEdit(state, manualId);
+  state = updateManualEdit(state, state.session.pallets[0].id, "");
+  state = updateManualEdit(state, state.session.pallets[1].id, "301");
+
+  assert.deepEqual(getLiveTotals(state), { totalBoxes: 129, totalPallets: 2 });
+  assert.equal(getLiveManualBreakdown(state)[0].boxSubtotal, 129);
+  assert.equal(manualEditIsValid(state), false);
+  assert.match(saveManualEdit(state).error, /1 to 300/);
+  assert.deepEqual(savedCounts(state), [84, 45]);
+});
+
+test("grouped Manual edits save atomically or cancel every draft", () => {
+  let state = stateWithManualCounts([84, 45, 17]);
+  const manualId = state.session.manuals[0].id;
+  state = startManualEdit(state, manualId);
+  state = updateManualEdit(state, state.session.pallets[0].id, "80");
+  state = updateManualEdit(state, state.session.pallets[1].id, "48");
+
+  const cancelled = cancelManualEdit(state);
+  assert.deepEqual(savedCounts(cancelled), [84, 45, 17]);
+  assert.equal(cancelled.manualEdit, null);
+
+  const saved = saveManualEdit(state);
+  assert.equal(saved.error, null);
+  assert.deepEqual(savedCounts(saved.state), [80, 48, 17]);
+  assert.equal(saved.state.manualEdit, null);
+});
+
+test("Manual edit persistence restores valid drafts and history edit takes precedence", () => {
+  let state = stateWithManualCounts([84, 45]);
+  const manualId = state.session.manuals[0].id;
+  state = startManualEdit(state, manualId);
+  state = updateManualEdit(state, state.session.pallets[1].id, "48");
+
+  const restored = hydrateState(JSON.parse(JSON.stringify(state)));
+  assert.equal(restored.manualEdit.manualCategoryId, manualId);
+  assert.equal(restored.manualEdit.values[1].value, "48");
+  assert.deepEqual(getLiveTotals(restored), { totalBoxes: 132, totalPallets: 2 });
+
+  const corrupted = {
+    ...state,
+    edit: {
+      palletId: state.session.pallets[0].id,
+      value: "80",
+      mode: "manual",
+      manualCategoryId: manualId,
+    },
+  };
+  const repaired = hydrateState(JSON.parse(JSON.stringify(corrupted)));
+  assert.equal(repaired.edit.value, "80");
+  assert.equal(repaired.manualEdit, null);
+});
+
+test("Manual editing blocks competing saves and includes existing active drafts", () => {
+  let state = stateWithManualCounts([84, 45]);
+  state = updateDraft(state, 0, "20");
+  state = startManualEdit(state, state.session.manuals[0].id);
+  state = updateManualEdit(state, state.session.pallets[1].id, "48");
+
+  assert.deepEqual(getLiveTotals(state), { totalBoxes: 152, totalPallets: 3 });
+  assert.match(saveDrafts(state).error, /Save or cancel/);
+  assert.equal(startEdit(state, state.session.pallets[0].id).edit, null);
+  assert.deepEqual(savedCounts(deletePallet(state, state.session.pallets[0].id)), [84, 45]);
 });
 
 test("deleting a middle pallet closes the numbering gap", () => {

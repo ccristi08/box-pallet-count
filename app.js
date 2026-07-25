@@ -11,7 +11,6 @@ const {
   normalizeProductCode,
   reassignManual,
   renameManual,
-  updatePalletBoxes,
 } = ManualState;
 
 const {
@@ -19,23 +18,30 @@ const {
   assignDraftManual,
   assignEditManual,
   cancelEdit,
+  cancelManualEdit,
   cleanInput,
   createFreshState,
   deletePallet,
   getAvailableDraftSlots,
+  getLiveManualBreakdown,
   getLiveTotals,
   getSavedTotals,
   hasActiveDrafts,
   hydrateState,
   isValidCount,
+  manualEditHasChanges,
+  manualEditIsValid,
   replaceManualReference,
   saveDrafts,
   saveEdit,
+  saveManualEdit,
   setDraftMode,
   setEditMode,
   startEdit,
+  startManualEdit,
   updateDraft,
   updateEdit,
+  updateManualEdit,
   withSession,
 } = PalletState;
 
@@ -60,7 +66,9 @@ const dialogError = document.querySelector("#dialogError");
 const dialogActions = document.querySelector("#dialogActions");
 
 let state = loadState();
-let expandedManualIds = new Set();
+let expandedManualIds = new Set(
+  state.manualEdit ? [state.manualEdit.manualCategoryId] : [],
+);
 let isSubmitting = false;
 let submitFailed = false;
 let focusModeTimer;
@@ -87,6 +95,16 @@ function clearPersistedState() {
 function setStatus(message, tone = "neutral") {
   statusLine.textContent = message;
   statusLine.dataset.tone = tone;
+}
+
+function blockForManualEdit() {
+  if (!state.manualEdit) return false;
+  expandedManualIds.add(state.manualEdit.manualCategoryId);
+  setStatus("Save or cancel the Manual changes first.", "error");
+  document.querySelector(
+    `[data-manual-card-id="${state.manualEdit.manualCategoryId}"]`,
+  )?.scrollIntoView({ block: "center", behavior: "smooth" });
+  return true;
 }
 
 function countError(value) {
@@ -157,7 +175,7 @@ function bindBreakdownInputMode(input) {
 function createManualSelect(selectedId, ariaLabel, onChange) {
   const select = document.createElement("select");
   select.className = "manual-select";
-  select.disabled = isSubmitting;
+  select.disabled = isSubmitting || Boolean(state.manualEdit);
   select.setAttribute("aria-label", ariaLabel);
 
   state.session.manuals.forEach((manual) => {
@@ -184,7 +202,7 @@ function createManualToggle({ id, checked, disabled, onChange }) {
   checkbox.id = id;
   checkbox.type = "checkbox";
   checkbox.checked = checked;
-  checkbox.disabled = disabled || isSubmitting;
+  checkbox.disabled = disabled || isSubmitting || Boolean(state.manualEdit);
   checkbox.addEventListener("change", () => onChange(checkbox.checked));
 
   const label = document.createElement("label");
@@ -199,14 +217,14 @@ function appendManualActions(container, manualId) {
   renameButton.type = "button";
   renameButton.className = "text-button";
   renameButton.textContent = "Rename";
-  renameButton.disabled = isSubmitting;
+  renameButton.disabled = isSubmitting || Boolean(state.manualEdit);
   renameButton.addEventListener("click", () => renameManualFlow(manualId));
 
   const deleteButton = document.createElement("button");
   deleteButton.type = "button";
   deleteButton.className = "text-button danger-text";
   deleteButton.textContent = "Delete";
-  deleteButton.disabled = isSubmitting;
+  deleteButton.disabled = isSubmitting || Boolean(state.manualEdit);
   deleteButton.addEventListener("click", () => deleteManualFlow(manualId));
 
   container.append(renameButton, deleteButton);
@@ -220,18 +238,28 @@ function updateActiveControls() {
   if (rows[1]) {
     const secondInput = rows[1].querySelector(".count-input");
     const secondToggle = rows[1].querySelector('.manual-toggle input[type="checkbox"]');
-    secondInput.disabled = !firstValid || isSubmitting;
-    if (secondToggle) secondToggle.disabled = !firstValid || isSubmitting;
+    secondInput.disabled = !firstValid || isSubmitting || Boolean(state.manualEdit);
+    if (secondToggle) {
+      secondToggle.disabled = !firstValid || isSubmitting || Boolean(state.manualEdit);
+    }
     if (secondInput.value !== state.drafts[1].value) {
       secondInput.value = state.drafts[1].value;
     }
   }
 
-  rows.forEach((row, index) => setInputError(row, state.drafts[index].value));
+  rows.forEach((row, index) => {
+    row.querySelector(".count-input").disabled = Boolean(state.manualEdit)
+      || isSubmitting
+      || (index === 1 && !firstValid);
+    setInputError(row, state.drafts[index].value);
+  });
   const secondOkay = slots < 2
     || state.drafts[1].value === ""
     || isValidCount(state.drafts[1].value);
-  savePalletsBtn.disabled = isSubmitting || !firstValid || !secondOkay;
+  savePalletsBtn.disabled = isSubmitting
+    || Boolean(state.manualEdit)
+    || !firstValid
+    || !secondOkay;
 }
 
 function renderActiveFields(focusIndex = null) {
@@ -256,7 +284,8 @@ function renderActiveFields(focusIndex = null) {
       id: `active-pallet-${index}`,
       label: `Boxes in pallet ${palletNumber}`,
       value: draft.value,
-      disabled: index === 1 && !isValidCount(state.drafts[0].value),
+      disabled: Boolean(state.manualEdit)
+        || (index === 1 && !isValidCount(state.drafts[0].value)),
       enterKeyHint: index === 0 && slots > 1 ? "next" : "done",
     });
     input.dataset.activeIndex = String(index);
@@ -348,6 +377,7 @@ function renderActiveFields(focusIndex = null) {
 }
 
 function addManualForDraft(index) {
+  if (blockForManualEdit()) return;
   const result = addManual(state.session);
   state = withSession(state, result.session);
   state = assignDraftManual(state, index, result.manual.id);
@@ -373,10 +403,11 @@ function updateActionState() {
   const hasTruckState = savedPallets > 0
     || hasActiveDrafts(state)
     || Boolean(state.edit)
+    || Boolean(state.manualEdit)
     || sessionHasManualChanges();
   submitBtn.disabled = isSubmitting || savedPallets === 0;
   clearBtn.disabled = isSubmitting || !hasTruckState;
-  addManualBtn.disabled = isSubmitting;
+  addManualBtn.disabled = isSubmitting || Boolean(state.manualEdit);
   savePalletsBtn.disabled = savePalletsBtn.disabled || isSubmitting;
   submitBtn.textContent = isSubmitting
     ? "Submitting..."
@@ -437,6 +468,7 @@ function renderHistory(focusEdit = false) {
         `Edit pallet ${index + 1}, currently ${pallet.boxes} boxes`,
       );
       countButton.addEventListener("click", () => {
+        if (blockForManualEdit()) return;
         state = startEdit(state, pallet.id);
         setStatus(`Editing Pallet ${index + 1}.`);
         persistState();
@@ -610,6 +642,7 @@ async function handleDeletePallet(palletId, index) {
 }
 
 function handleSavePallets() {
+  if (blockForManualEdit()) return;
   const result = saveDrafts(state);
   if (result.error) {
     setStatus(result.error, "error");
@@ -629,9 +662,53 @@ function handleSavePallets() {
   });
 }
 
-function renderManualBreakdown() {
+function manualCountError(value) {
+  return isValidCount(value) ? "" : "Enter a whole number from 1 to 300.";
+}
+
+function beginManualEdit(manualCategoryId, palletId) {
+  if (state.edit) {
+    setStatus("Save or cancel the pallet edit before editing Manual counts.", "error");
+    return;
+  }
+  if (blockForManualEdit()) return;
+  state = startManualEdit(state, manualCategoryId);
+  if (!state.manualEdit) return;
+  expandedManualIds.add(manualCategoryId);
+  setStatus("Editing Manual pallet counts.");
+  persistState();
+  renderAll({ focusManualPalletId: palletId });
+}
+
+function handleSaveManualEdit() {
+  const result = saveManualEdit(state);
+  if (result.error) {
+    setStatus(result.error, "error");
+    const invalid = state.manualEdit?.values.find(
+      (entry) => !isValidCount(entry.value),
+    );
+    document.querySelector(
+      `[data-manual-edit-pallet="${invalid?.palletId ?? ""}"]`,
+    )?.focus();
+    return;
+  }
+  state = result.state;
+  setStatus("Manual pallet counts updated.", "success");
+  persistState();
+  renderAll();
+}
+
+function handleCancelManualEdit() {
+  state = cancelManualEdit(state);
+  setStatus("Manual changes cancelled.");
+  persistState();
+  renderAll();
+}
+
+function renderManualBreakdown(focusManualPalletId = null) {
   manualBreakdownList.innerHTML = "";
-  const breakdown = getManualBreakdown(state.session);
+  document.body.classList.toggle("manual-editing", Boolean(state.manualEdit));
+  const breakdown = getLiveManualBreakdown(state);
   if (breakdown.length === 0) {
     const empty = document.createElement("p");
     empty.className = "empty-state";
@@ -643,6 +720,7 @@ function renderManualBreakdown() {
   breakdown.forEach((category) => {
     const card = document.createElement("article");
     card.className = "manual-card";
+    card.dataset.manualCardId = category.id;
     const heading = document.createElement("div");
     heading.className = "manual-card-heading";
 
@@ -651,6 +729,7 @@ function renderManualBreakdown() {
     summary.className = "manual-summary-button";
     summary.disabled = isSubmitting;
     const isExpanded = expandedManualIds.has(category.id);
+    const isEditing = state.manualEdit?.manualCategoryId === category.id;
     summary.setAttribute("aria-expanded", String(isExpanded));
     summary.setAttribute("aria-controls", `manual-details-${category.id}`);
 
@@ -664,6 +743,10 @@ function renderManualBreakdown() {
     icon.textContent = isExpanded ? "−" : "+";
     summary.append(label, counts, icon);
     summary.addEventListener("click", () => {
+      if (isEditing) {
+        blockForManualEdit();
+        return;
+      }
       if (expandedManualIds.has(category.id)) expandedManualIds.delete(category.id);
       else expandedManualIds.add(category.id);
       renderManualBreakdown();
@@ -685,8 +768,39 @@ function renderManualBreakdown() {
       empty.className = "empty-state";
       empty.textContent = "No pallets use this manual yet.";
       details.append(empty);
-    } else {
+    } else if (!isEditing) {
       category.pallets.forEach((pallet) => {
+        const palletIndex = state.session.pallets.findIndex(
+          (candidate) => candidate.id === pallet.id,
+        );
+        const viewRow = document.createElement("div");
+        viewRow.className = "manual-pallet-view";
+        const palletLabel = document.createElement("span");
+        palletLabel.textContent = `Pallet ${palletIndex + 1}`;
+        const countButton = document.createElement("button");
+        countButton.type = "button";
+        countButton.className = "manual-count-button";
+        countButton.textContent = `${pallet.boxes.toLocaleString()} boxes`;
+        countButton.disabled = isSubmitting;
+        countButton.setAttribute(
+          "aria-label",
+          `Edit Manual pallet ${palletIndex + 1}, currently ${pallet.boxes} boxes`,
+        );
+        countButton.addEventListener("click", () => {
+          if (state.manualEdit) {
+            blockForManualEdit();
+            return;
+          }
+          beginManualEdit(category.id, pallet.id);
+        });
+        viewRow.append(palletLabel, countButton);
+        details.append(viewRow);
+      });
+    } else {
+      const draftByPalletId = new Map(
+        state.manualEdit.values.map((entry) => [entry.palletId, entry.value]),
+      );
+      category.pallets.forEach((pallet, categoryIndex) => {
         const palletIndex = state.session.pallets.findIndex(
           (candidate) => candidate.id === pallet.id,
         );
@@ -696,43 +810,95 @@ function renderManualBreakdown() {
         const inputId = `breakdown-pallet-${pallet.id}`;
         editLabel.htmlFor = inputId;
         editLabel.textContent = `Pallet ${palletIndex + 1}`;
+        const value = draftByPalletId.get(pallet.id) ?? String(pallet.boxes);
         const input = createCountInput({
           id: inputId,
           label: `Edit boxes in manual pallet ${palletIndex + 1}`,
-          value: String(pallet.boxes),
+          value,
+          enterKeyHint: categoryIndex < category.pallets.length - 1 ? "next" : "done",
+        });
+        input.dataset.manualEditPallet = pallet.id;
+        const error = document.createElement("p");
+        error.className = "field-error";
+        error.id = `breakdown-pallet-error-${pallet.id}`;
+        input.setAttribute("aria-describedby", error.id);
+        error.textContent = manualCountError(value);
+        input.setAttribute("aria-invalid", error.textContent ? "true" : "false");
+        input.addEventListener("input", () => {
+          const cleaned = cleanInput(input.value);
+          if (input.value !== cleaned) input.value = cleaned;
+          state = updateManualEdit(state, pallet.id, cleaned);
+          error.textContent = manualCountError(cleaned);
+          input.setAttribute("aria-invalid", error.textContent ? "true" : "false");
+          updateSummary();
+          const liveCategory = getLiveManualBreakdown(state).find(
+            (candidate) => candidate.id === category.id,
+          );
+          counts.textContent = `${liveCategory.palletCount} ${liveCategory.palletCount === 1 ? "pallet" : "pallets"} · ${liveCategory.boxSubtotal.toLocaleString()} boxes`;
+          const saveChangesButton = card.querySelector("[data-save-manual-edit]");
+          if (saveChangesButton) {
+            saveChangesButton.disabled = isSubmitting
+              || !manualEditHasChanges(state)
+              || !manualEditIsValid(state);
+          }
+          persistState();
+        });
+        input.addEventListener("keydown", (event) => {
+          if (event.key !== "Enter") return;
+          event.preventDefault();
+          const nextInput = card.querySelectorAll("[data-manual-edit-pallet]")[
+            categoryIndex + 1
+          ];
+          if (nextInput) nextInput.focus();
+          else input.blur();
         });
         bindBreakdownInputMode(input);
-        const saveButton = document.createElement("button");
-        saveButton.type = "button";
-        saveButton.className = "secondary-button compact-button";
-        saveButton.textContent = "Save";
-        saveButton.addEventListener("click", () => {
-          const cleaned = cleanInput(input.value);
-          if (!isValidCount(cleaned)) {
-            setStatus("Enter a whole number from 1 to 300.", "error");
-            input.setAttribute("aria-invalid", "true");
-            input.focus();
-            return;
-          }
-          const result = updatePalletBoxes(state.session, pallet.id, cleaned);
-          state = withSession(state, result.session);
-          setStatus(`Pallet ${palletIndex + 1} updated.`, "success");
-          persistState();
-          renderAll();
-        });
-        editRow.append(editLabel, input, saveButton);
+        editRow.append(editLabel, input, error);
         details.append(editRow);
       });
+
+      const editActions = document.createElement("div");
+      editActions.className = "manual-edit-actions";
+      const saveChangesButton = document.createElement("button");
+      saveChangesButton.type = "button";
+      saveChangesButton.className = "primary-button";
+      saveChangesButton.textContent = "Save changes";
+      saveChangesButton.dataset.saveManualEdit = "true";
+      saveChangesButton.disabled = isSubmitting
+        || !manualEditHasChanges(state)
+        || !manualEditIsValid(state);
+      saveChangesButton.addEventListener("click", handleSaveManualEdit);
+      const cancelButton = document.createElement("button");
+      cancelButton.type = "button";
+      cancelButton.className = "secondary-button";
+      cancelButton.textContent = "Cancel";
+      cancelButton.disabled = isSubmitting;
+      cancelButton.addEventListener("click", handleCancelManualEdit);
+      editActions.append(saveChangesButton, cancelButton);
+      details.append(editActions);
     }
     card.append(details);
     manualBreakdownList.append(card);
   });
+
+  if (focusManualPalletId) {
+    requestAnimationFrame(() => {
+      const input = manualBreakdownList.querySelector(
+        `[data-manual-edit-pallet="${focusManualPalletId}"]`,
+      );
+      input?.focus({ preventScroll: true });
+      input?.closest(".manual-card")?.scrollIntoView({
+        block: "center",
+        behavior: "auto",
+      });
+    });
+  }
 }
 
 function renderAll(options = {}) {
   renderActiveFields(options.focusActive ?? null);
   renderHistory(Boolean(options.focusEdit));
-  renderManualBreakdown();
+  renderManualBreakdown(options.focusManualPalletId ?? null);
   updateSummary();
   updateActionState();
 }
@@ -808,6 +974,7 @@ async function confirmAction({ title, message, confirmLabel, danger = false }) {
 }
 
 async function renameManualFlow(manualId) {
+  if (blockForManualEdit()) return;
   let proposedValue = "";
   while (true) {
     const manual = state.session.manuals.find((candidate) => candidate.id === manualId);
@@ -890,6 +1057,7 @@ async function renameManualFlow(manualId) {
 }
 
 async function deleteManualFlow(manualId) {
+  if (blockForManualEdit()) return;
   const category = getManualBreakdown(state.session).find(
     (manual) => manual.id === manualId,
   );
@@ -1010,6 +1178,11 @@ async function submitLoad() {
     renderActiveFields(0);
     return;
   }
+  if (state.manualEdit) {
+    blockForManualEdit();
+    renderManualBreakdown();
+    return;
+  }
   if (hasActiveDrafts(state)) {
     setStatus("Save or clear the active pallet entries before submitting.", "error");
     const focusIndex = state.drafts[0].value !== "" ? 0 : 1;
@@ -1078,6 +1251,7 @@ function syncVisualViewport() {
 
 savePalletsBtn.addEventListener("click", handleSavePallets);
 addManualBtn.addEventListener("click", () => {
+  if (blockForManualEdit()) return;
   const result = addManual(state.session);
   state = withSession(state, result.session);
   setStatus(`${result.manual.label} added.`, "success");
@@ -1092,3 +1266,6 @@ window.addEventListener("resize", syncVisualViewport);
 
 syncVisualViewport();
 renderAll();
+if (state.manualEdit) {
+  setStatus("Manual changes restored. Save or cancel them before continuing.");
+}

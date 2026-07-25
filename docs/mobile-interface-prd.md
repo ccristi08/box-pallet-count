@@ -168,8 +168,13 @@ Requirements:
 
 Show the session's Manual categories after saved-pallet history and before finish-load
 actions. Each category shows its label, pallet subtotal, and box subtotal. The loader
-can expand a category to edit its contributing pallet quantities, or use explicit
-Rename and Delete actions. Category creation, renaming, duplicate merging,
+can expand a category to review its contributing pallet quantities. Tapping any
+quantity starts one category-wide edit draft and exposes every contributing quantity
+with shared **Save changes** and **Cancel** actions. Valid drafts update the overall
+box total and category box subtotal live without changing saved pallet data. Saving
+commits every changed quantity atomically; cancelling restores every saved value.
+The category remains expanded after either action. Category creation, renaming,
+duplicate merging,
 reassignment, bulk deletion, and numeric product-code rules follow
 `Amigos_Meat_Counting_Manuals_PRD.md`.
 
@@ -213,6 +218,7 @@ Persist the entire unfinished load in local browser storage, including:
 - Unsaved values in the active pallet inputs
 - Unsaved Manual mode and category selections
 - A saved-pallet edit draft, if one is active
+- A category-wide Manual quantity edit draft, including every contributing pallet
 - Enough state to restore sequential pallet numbering and live totals
 
 After a refresh or temporary browser closure, restore the unfinished load as the loader left it. Recalculate totals from restored data rather than trusting persisted total values.
@@ -347,6 +353,12 @@ If an edit draft is invalid, retain the original saved value in the displayed li
 18. Successful submission clears the truck and returns to blank Pallets 1 and 2.
 19. **Clear truck** requires confirmation and removes all local truck state.
 20. The Airtable request and stored record remain compatible with the pre-`feature/counting-manuals` implementation.
+21. Tapping a quantity in an expanded Manual category starts a grouped edit whose valid
+    changes update Total Boxes and the category subtotal live.
+22. Manual **Save changes** commits all changed category quantities together, while
+    **Cancel** restores every saved value.
+23. Refresh restores an unfinished Manual edit, and collapse, competing edits, new
+    pallet saves, category mutations, and Submit remain blocked until Save or Cancel.
 
 ## Suggested test scenarios
 
@@ -373,6 +385,19 @@ If an edit draft is invalid, retain the original saved value in the displayed li
 - Cancel an edit and verify the original value and total return.
 - Delete a middle pallet, confirm deletion, and verify renumbering and totals.
 - Cancel a deletion and verify no state changes.
+
+### Manual breakdown editing
+
+- Expand a Manual category and verify that review mode does not create an edit draft.
+- Tap one count, change multiple category quantities, and verify the overall box total
+  and category subtotal update live while pallet counts remain unchanged.
+- Enter blank, `0`, and `301`; verify the saved quantity remains in live totals and
+  **Save changes** is disabled.
+- Cancel the grouped edit and verify every saved value returns.
+- Save the grouped edit and verify every change commits together.
+- Refresh during an edit and verify the category reopens with all draft values.
+- Attempt to collapse, edit history, edit another category, save new pallets, rename or
+  delete a category, and Submit before resolving the Manual edit.
 
 ### Limits
 
@@ -405,18 +430,18 @@ The implementation is contained in `pallet-state.js`, `app.js`, `index.html`, an
 Verified in the implementation workspace:
 
 - JavaScript syntax checks pass for the state module, browser application, and submit handler.
-- Fourteen Manual-state tests, seventeen mobile pallet-state tests, and three Airtable
+- Fourteen Manual-state tests, twenty-two mobile pallet-state tests, and three Airtable
   submission tests pass.
-- Three Airtable submission and validation tests pass.
 - Browser interaction tests cover one- and two-pallet entry, live totals, explicit
   saving, newest-first history, edit preview and save, confirmed deletion and
   renumbering, Manual selection, category rename with leading zeros, duplicate merge,
-  reassignment, expanded breakdown editing, refresh restoration, unresolved-draft
-  submission blocking, final-total confirmation, failed-submit preservation with
-  **Try again**, and confirmed clearing.
+  reassignment, grouped Manual live previews, atomic grouped Save/Cancel, Manual draft
+  refresh restoration, competing-action guards, unresolved-draft submission blocking,
+  final-total confirmation, failed-submit preservation with **Try again**, and
+  confirmed clearing.
 - Reduced-height portrait checks pass at 390 by 500 CSS pixels and 412 by 520 CSS pixels.
-  In both checks the live totals, focused input, and **Save pallets** are fully visible with no
-  horizontal overflow.
+  In both checks the live totals, focused Manual input, **Save changes**, and **Cancel**
+  are fully visible with no horizontal overflow.
 - A 1024 by 768 CSS-pixel desktop check has no horizontal overflow and keeps both application
   columns visible.
 - The browser console reports no errors or warnings during the verified workflows.

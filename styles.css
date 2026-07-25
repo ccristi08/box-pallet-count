@@ -568,12 +568,13 @@ h2 {
 
 .manual-pallet-edit {
   display: grid;
-  grid-template-columns: minmax(76px, 1fr) 108px auto;
+  grid-template-columns: minmax(76px, 1fr) 108px;
   align-items: center;
   gap: 8px;
 }
 
-.manual-pallet-edit label {
+.manual-pallet-edit label,
+.manual-pallet-view span {
   color: var(--muted);
   font-size: 0.88rem;
   font-weight: 800;
@@ -582,6 +583,41 @@ h2 {
 .manual-pallet-edit .count-input {
   min-height: 42px;
   font-size: 1.1rem;
+}
+
+.manual-pallet-view {
+  display: grid;
+  grid-template-columns: minmax(76px, 1fr) minmax(116px, auto);
+  align-items: center;
+  gap: 8px;
+}
+
+.manual-count-button {
+  min-height: 44px;
+  padding: 7px 12px;
+  border: 1px solid #aebccc;
+  border-radius: 9px;
+  background: #fff;
+  color: var(--ink);
+  font-size: 1rem;
+  font-weight: 800;
+  text-align: right;
+}
+
+.manual-count-button:hover,
+.manual-count-button:focus-visible {
+  border-color: var(--accent);
+  background: var(--accent-soft);
+}
+
+.manual-edit-actions {
+  position: sticky;
+  bottom: calc(4px + env(safe-area-inset-bottom));
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  padding-top: 4px;
+  background: #fff;
 }
 
 .helper-text {
@@ -740,7 +776,8 @@ h2 {
   body.input-mode .active-entry .section-heading,
   body.input-mode .status-line:not([data-tone="error"]),
   body.history-editing .active-entry,
-  body.breakdown-editing .active-entry {
+  body.breakdown-editing .active-entry,
+  body.manual-editing .active-entry {
     display: none;
   }
 
@@ -793,7 +830,8 @@ h2 {
     margin-top: 6px;
   }
 
-  body.history-editing .workspace-panel {
+  body.history-editing .workspace-panel,
+  body.manual-editing .workspace-panel {
     overflow: visible;
   }
 
@@ -827,7 +865,7 @@ h2 {
   }
 
   .manual-pallet-edit {
-    grid-template-columns: minmax(72px, 1fr) 104px auto;
+    grid-template-columns: minmax(72px, 1fr) 104px;
   }
 
   .finish-actions {
